@@ -252,6 +252,18 @@ class TestRealSceneBenchmark(unittest.TestCase):
             self.assertIn("hillcountryelectricco", meta["existing_names"])
             self.assertNotIn("oaklandwhatsappplumbing", meta["existing_names"])
 
+    def test_cli_demo_showcase(self):
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPTS_DIR / "leadforge.py"), "demo"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("LEADFORGE", proc.stdout.upper())
+        self.assertIn("Google Ads", proc.stdout)
+        self.assertIn("VERIFY PASSED", proc.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

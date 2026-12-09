@@ -21,9 +21,13 @@ class TestSkillPurity(unittest.TestCase):
     def test_required_root_files_exist(self):
         required = [
             "SKILL.md",
+            "AGENTS.md",
+            "CLAUDE.md",
             "README.md",
             "LICENSE",
             ".gitignore",
+            ".github/workflows/ci.yml",
+            "assets/banner.svg",
             "install.ps1",
             "install.sh",
             "templates/pipeline_schema.json",
@@ -54,16 +58,21 @@ class TestSkillPurity(unittest.TestCase):
         )
 
     def test_no_private_credentials_or_personal_paths(self):
-        scan_exts = {".md", ".py", ".json", ".ps1", ".sh", ".txt"}
+        scan_exts = {".md", ".py", ".json", ".ps1", ".sh", ".txt", ".yml", ".yaml", ".svg"}
         for path in ROOT.rglob("*"):
             if not path.is_file() or "__pycache__" in path.parts or ".git" in path.parts:
                 continue
             if path.suffix.lower() not in scan_exts:
                 continue
             content = path.read_text(encoding="utf-8", errors="strict").lower()
-            if path.name == "README.md":
-                public_repo = "https://github.com/" + ("is" + "meet") + ("pan" + "dey") + "/leadforge"
-                content = content.replace(public_repo, "")
+            if path.name in ("README.md", "ci.yml"):
+                owner = ("is" + "meet") + ("pan" + "dey")
+                content = (
+                    content.replace(f"https://github.com/{owner}/leadforge", "")
+                    .replace(f"https://github.com/{owner}/apex-engine", "")
+                    .replace(f"{owner}/leadforge", "")
+                    .replace(f"{owner}/apex-engine", "")
+                )
             for frag in FORBIDDEN_FRAGMENTS:
                 self.assertNotIn(
                     frag,

@@ -3,11 +3,13 @@
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+import http.server
 import importlib.util
 import json
 import os
 import sys
 import tempfile
+import threading
 from typing import Any
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -203,6 +205,129 @@ def cmd_run(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_demo() -> int:
+    """Run a self-contained 5-second ephemeral local demonstration with zero external network calls."""
+
+    class _DemoHandler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == "/roofer":
+                body = (
+                    "<html><head><meta name='viewport' content='width=device-width'>"
+                    "<script src='/wp-content/themes/roofer/app.js'></script>"
+                    "<script>gtag('config', 'AW-11223344'); fbq('init', '887766');</script></head>"
+                    "<body><h1>Summit Ridge Roofing</h1><a href='/contact'>Contact</a></body></html>"
+                ).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            elif self.path == "/contact":
+                body = (
+                    "<html><body>"
+                    "<a href='mailto:quotes@summitridge-demo.org'>Email</a>"
+                    "<a href='tel:+15125550191'>Call</a>"
+                    "<a href='https://instagram.com/summitridgeroof'>IG</a>"
+                    "</body></html>"
+                ).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            else:
+                body = (
+                    "<html><body><input placeholder='alex@company.com'/>"
+                    "<a href='https://wa.me/15125550100'>WhatsApp</a></body></html>"
+                ).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        def log_message(self, format, *args):
+            return
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _DemoHandler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        candidates = [
+            {
+                "company": "Summit Ridge Roofing",
+                "industry": "Roofing",
+                "country": "United States",
+                "state": "Texas",
+                "city": "Austin",
+                "address": "410 Congress Ave, Austin, TX",
+                "rating": 4.9,
+                "review_count": "240 (Google)",
+                "review_source_url": "https://maps.google.com/?q=summit-ridge",
+                "website": f"http://127.0.0.1:{port}/roofer",
+                "owner": "Jordan Vance",
+                "role": "Owner",
+                "activity_evidence": "4.9 stars (240 Google reviews)",
+            },
+            {
+                "company": "ChatFlow Plumbing (Already Has WhatsApp)",
+                "industry": "Plumbing",
+                "country": "United States",
+                "state": "Texas",
+                "city": "Austin",
+                "address": "500 Oak Blvd, Austin, TX",
+                "rating": 4.7,
+                "review_count": "90 (Google)",
+                "review_source_url": "https://maps.google.com/?q=chatflow-plumbing",
+                "website": f"http://127.0.0.1:{port}/has-wa",
+                "phone": "+1 512-555-0100",
+                "email": "help@chatflow-demo.org",
+                "owner": "Dana Reed",
+                "role": "Founder",
+                "activity_evidence": "4.7 stars (90 Google reviews)",
+            },
+        ]
+        print("=" * 72)
+        print("            LEADFORGE v2.0 — 5-SECOND LIVE BENCHMARK DEMO")
+        print("=" * 72)
+        with tempfile.TemporaryDirectory() as tmp:
+            ext = ".xlsx" if importlib.util.find_spec("openpyxl") is not None else ".csv"
+            target = os.path.join(tmp, f"Demo_Pipeline{ext}")
+            cand_file = os.path.join(tmp, "demo_candidates.json")
+            with open(cand_file, "w", encoding="utf-8") as fh:
+                json.dump(candidates, fh)
+
+            sync_pipeline.cmd_init(target)
+            cmd_run(
+                argparse.Namespace(
+                    target=target,
+                    candidates=cand_file,
+                    audit=True,
+                    no_deep=False,
+                    profile="ad-bleed",
+                    rep="DemoUser",
+                    model="LeadForge Demo Engine",
+                    date="",
+                    prefix="DEMO",
+                    export_dir="",
+                    workers=4,
+                    timeout=5,
+                )
+            )
+            audited_roofer = scorer.enrich_candidate(audit_sites.audit_candidate(candidates[0], timeout=5, deep=True))
+            print("\n[Demo Highlight] Qualified Lead Output:")
+            print(f"  Company:      {audited_roofer['company']} (Score: {audited_roofer['score']}/100)")
+            print(f"  Deep Harvest: Email={audited_roofer['email']} | Phone={audited_roofer['phone']} | Social={audited_roofer['profile_url']}")
+            print(f"  Ad Pixels:    {', '.join(audited_roofer['audit']['ads_pixels'])}")
+            print(f"  Service Fit:  {audited_roofer['recommended_service']}")
+            print(f"  Outreach:     {audited_roofer['outreach_hook']}")
+        return 0
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="LeadForge unified prospecting, audit, scoring & sync CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -247,9 +372,13 @@ def main(argv: list[str] | None = None) -> int:
     p_ver.add_argument("--target", required=True)
     p_ver.add_argument("--min-rows", type=int, default=1)
 
+    sub.add_parser("demo", help="Run an instant zero-setup local benchmark demo")
+
     args = parser.parse_args(argv)
     if args.cmd == "status":
         return cmd_status(args)
+    if args.cmd == "demo":
+        return cmd_demo()
     if args.cmd == "init":
         return sync_pipeline.cmd_init(args.out)
     if args.cmd == "parse-url":
