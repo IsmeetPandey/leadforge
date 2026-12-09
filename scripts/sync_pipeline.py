@@ -133,7 +133,9 @@ def validate_leads(
         if allowed_statuses and wst not in allowed_statuses:
             errors.append(f"[{comp}] Invalid website_status: {wst}")
 
-        if require_no_whatsapp and lead.get("has_whatsapp") is True:
+        if require_no_whatsapp and (
+            lead.get("has_whatsapp") is True or (lead.get("audit") or {}).get("has_whatsapp") is True
+        ):
             errors.append(f"[{comp}] Active WhatsApp widget detected (has_whatsapp=True); move to rejects")
 
         nn = norm_name(comp)
@@ -178,6 +180,9 @@ def _format_lead_row(
     addl = str(lead.get("additional_evidence_url") or lead["review_source_url"])
     notes = str(lead.get("technical_notes") or lead["observed_issues"])
 
+    wa_status = str(lead.get("whatsapp_status") or "PHONE NUMBER FOUND — WHATSAPP UNKNOWN")
+    wa_link = str(lead.get("whatsapp_link") or "None")
+
     return [
         lead_id,
         date_str,
@@ -196,8 +201,8 @@ def _format_lead_row(
         str(lead["observed_issues"]),
         str(lead["phone"]),
         str(lead["email"]),
-        "PHONE NUMBER FOUND — WHATSAPP UNKNOWN",
-        "None",
+        wa_status,
+        wa_link,
         str(lead["owner"]),
         str(lead["role"]),
         str(lead["profile_url"]),
@@ -397,7 +402,11 @@ def cmd_append(args: argparse.Namespace) -> int:
             ws_o.cell(o_row, 6, str(lead["commercial_opportunity"]))
             ws_o.cell(o_row, 7, f"Phone ({lead['phone']}) | Email ({lead['email']})")
             ws_o.cell(o_row, 8, args.rep)
-            ws_o.cell(o_row, 9, f"Email {lead['email']} or call {lead['phone']} asking for {lead['owner']}.")
+            next_action = str(
+                lead.get("outreach_hook")
+                or f"Email {lead['email']} or call {lead['phone']} asking for {lead['owner']}."
+            )
+            ws_o.cell(o_row, 9, next_action)
 
     if ws_r is not None and rejects:
         tag = datetime.strptime(date_str, "%Y-%m-%d").strftime("%d%m")

@@ -28,6 +28,8 @@ class TestSkillPurity(unittest.TestCase):
             "install.sh",
             "templates/pipeline_schema.json",
             "templates/sample_leads.json",
+            "scripts/leadforge.py",
+            "scripts/scorer.py",
             "scripts/source_connector.py",
             "scripts/audit_sites.py",
             "scripts/sync_pipeline.py",
@@ -43,7 +45,7 @@ class TestSkillPurity(unittest.TestCase):
         self.assertIsNotNone(match, "Invalid YAML frontmatter block in SKILL.md")
         frontmatter = match.group(1)
         self.assertLess(len(frontmatter), 1024, "Frontmatter must stay under 1024 characters")
-        self.assertIn("name: hybrid-lead-architect", frontmatter)
+        self.assertIn("name: leadforge", frontmatter)
         desc_match = re.search(r"^description:\s*(.+)$", frontmatter, re.MULTILINE)
         self.assertIsNotNone(desc_match, "Frontmatter missing description")
         self.assertTrue(
@@ -60,7 +62,7 @@ class TestSkillPurity(unittest.TestCase):
                 continue
             content = path.read_text(encoding="utf-8", errors="strict").lower()
             if path.name == "README.md":
-                public_repo = "https://github.com/" + ("is" + "meet") + ("pan" + "dey") + "/hybrid-lead-architect"
+                public_repo = "https://github.com/" + ("is" + "meet") + ("pan" + "dey") + "/leadforge"
                 content = content.replace(public_repo, "")
             for frag in FORBIDDEN_FRAGMENTS:
                 self.assertNotIn(

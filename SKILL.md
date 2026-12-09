@@ -1,114 +1,112 @@
 ---
-name: hybrid-lead-architect
-description: Use when sourcing, verifying, and syncing high-ticket B2B or local service business leads into a connected Google Sheet, Google Drive Excel workbook, or local CSV/XLSX pipeline.
+name: leadforge
+description: Use when finding, auditing, scoring, or syncing high-ticket B2B or local business leads from scratch ("create") or into a Google Sheet, Google Drive Excel workbook, or local CSV/XLSX pipeline.
 ---
 
-# Hybrid Lead Architect: Source-Connected Autonomous Lead Engine
+# LeadForge: Autonomous Source-Connected Lead Prospecting & Audit Engine
 
-Hybrid Lead Architect turns Antigravity into a turnkey lead prospecting and verification pipeline. Connect any Google Sheet, Google Drive Excel file, or local `.xlsx`/`.csv` tracker — or simply say **`create`** to initialize a brand-new multi-tab pipeline and start harvesting verified, non-duplicate, technically audited leads.
+Turn Antigravity into a zero-dependency lead discovery, multi-page website & ad-pixel auditor, deterministic Q-Scorer, and CRM sync engine. Connect any Google Sheet, Google Drive Excel workbook, or local file — or simply say **`create`** to initialize a fresh 5-tab CRM tracker and start harvesting leads.
 
 ---
 
-## 1. Source Connection Protocol (Start Here)
+## 1. Environment Check & Source Connection (Always Run First)
 
-Inspect what source the user provided and execute the matching branch immediately before any research:
+Run health diagnostics (and classify any link or local file the user gave) before researching:
+
+```bash
+python scripts/leadforge.py status --json --source "<USER_LINK_OR_PATH>"
+```
 
 ### Branch A: User Provided a Google Drive / Google Sheets Link
-1. Classify the link with the bundled parser:
-   ```bash
-   python scripts/source_connector.py parse-url "<USER_LINK>"
-   ```
+1. Check `source_parsed.kind` (`gsheet_or_drive_xlsx`, `gdrive_folder`, `gdrive_file`).
 2. Check connected plugin credentials via `list_plugin_accounts`.
-   - If `gdrive` or `gsheets` is `not connected`, trigger a read command without guessing account overrides so the user receives the native Antigravity sign-in prompt, and wait for reconnection.
-   - If multiple accounts exist, confirm which account label/email owns the target file and pass `AGY_ACCOUNT=<account>`.
-3. **For Google Drive Excel (`.xlsx`)**:
-   - Download locally: `gdrive readonly download <FILE_ID> --out "<workspace>/Lead_Pipeline_Master.xlsx"`
-   - Introspect tabs, headers, Lead ID counters, and cumulative duplicate blacklist:
-     ```bash
-     python scripts/source_connector.py inspect "<workspace>/Lead_Pipeline_Master.xlsx" --summary-only
-     ```
-4. **For Native Google Sheets**:
-   - Read sheet metadata and existing rows via `gsheets` CLI. Export or normalize existing company names, phones, and domains before sourcing new rows.
+   - If `gdrive` or `gsheets` is `not connected`, invoke a read command without guessing account overrides so the user receives the native Antigravity sign-in prompt, then wait for reconnection.
+   - If multiple accounts exist, confirm which account label owns the file and prefix CLI commands with `AGY_ACCOUNT=<account>`.
+3. **Google Drive Excel (`.xlsx`)**:
+   - Download locally: `gdrive readonly download <FILE_ID> --out "<workspace>/LeadForge_Master.xlsx"`
+   - Inspect blacklist & Lead ID counters: `python scripts/leadforge.py inspect "<workspace>/LeadForge_Master.xlsx" --summary-only`
+4. **Native Google Sheets**:
+   - Read sheet headers and existing rows via `gsheets` CLI so company names, trailing 9 phone digits, and root domains are deduplicated before sourcing.
 
-### Branch B: User Just Says `"create"` or Provides No Existing File
-1. Scaffold a clean, 5-tab master workbook (or pure-stdlib `.csv`) immediately:
-   ```bash
-   python scripts/sync_pipeline.py init --out Lead_Pipeline_Master.xlsx
-   ```
-   *(If `openpyxl` is unavailable in the user's Python environment, initialize `Lead_Pipeline_Master.csv` or install `openpyxl` first.)*
+### Branch B: User Just Says `"create"` or Provides No Source
+Scaffold a 5-tab `.xlsx` master workbook (or pure-stdlib `.csv` when `openpyxl` is absent):
+```bash
+python scripts/leadforge.py init --out LeadForge_Master.xlsx
+```
 
 ---
 
-## 2. Single-Pass Intake Check (Skip If Already Specified)
+## 2. Single-Pass Intake Check (Skip Fields Already Stated)
 
-If the user has NOT stated them already, ask ONE concise set of defaults before harvesting:
-- **Target Country / Cities** (e.g., United States, United Kingdom, Australia, India, or specific metro areas)
-- **Target Niche / Trades** (e.g., Roofing, Plumbing, Electrical, Painting, HVAC, Specialty Clinics, Hospitality)
-- **Batch Quantity** (default `10` for a quick test batch, or `20`/`50`/`100`)
-- **Attribution Name** (`Added By` / Sales Rep name, e.g. Git user name or user's first name)
-- **Technical Angle** (default: No-Website OR Live Technical Gaps such as slow load `>= 2.2s`, HTTP errors `403/500/502`, missing viewport `vp=False`, missing inline form `form=False`, missing WhatsApp `wa=False`)
-
----
-
-## 3. Hard Verification & Disqualification Gates
-
-NEVER fabricate, guess, or pad missing lead attributes. Every qualified lead MUST pass all gates before appending:
-
-1. **Deduplication Gate**: Reject any business whose normalized name, trailing 9 phone digits, or root domain already appears in the connected source OR earlier in the current batch.
-2. **Minimum Reputation Gate**: Rating MUST be **`>= 4.1`** with an explicit verified review count and clickable review source URL (`search_web` or public directory).
-3. **Dual-Channel Contact Gate**: Must include BOTH a verified phone number AND a verified public email (`info@`, `office@`, `sales@`, owner inbox — NEVER template leftovers like `filler@godaddy.com` or `press@google.com`).
-4. **Named Decision-Maker Gate**: Verify Owner, Founder, Partner, Managing Director, or Practice Lead via company filings, About/Team pages, or `search_web`.
-5. **Live Website Technical Audit Gate**: Run real HTTP/HTML verification via `audit_sites.py` (never assume site speed, CMS, forms, or WhatsApp status):
-   ```bash
-   python scripts/audit_sites.py audit --input candidates.json --out audited.json
-   ```
-   - Businesses with `has_whatsapp=True` (when targeting missing-WhatsApp upgrades), national franchise chains, unresolved fraud/compliance flags, or `Not verified` / placeholder strings MUST be routed to `Rejected & Duplicate Leads` instead of `Qualified Leads`.
+If not already provided by the user, ask ONE compact set of defaults before hunting:
+- **Location** (Country / Cities, e.g., Austin TX, London, Sydney, Bengaluru)
+- **Niche / Verticals** (e.g., Roofing, Plumbing, HVAC, Specialty Clinics, Wedding Venues)
+- **Batch Quantity** (default `10` sample batch, or `20` / `50` / `100`)
+- **Prospecting Profile (`--profile`)**:
+  - `all` (all qualified leads with verified gaps or no website)
+  - `ad-bleed` *(highest conversion)*: businesses running **Meta Pixel / Google Ads** on slow, unencrypted, or low-capture sites (`form=False` or `wa=False`)
+  - `no-whatsapp`: established businesses lacking instant WhatsApp lead capture
+  - `no-website`: directory/social-only businesses (`NO INDEPENDENT WEBSITE FOUND`)
+  - `tech-gaps`: slow response (`>= 2.2s`), broken SSL (`ssl_valid=False`), `vp=False`, `form=False`, or HTTP errors
+- **Attribution Name (`--rep`)** (e.g., user's first name)
 
 ---
 
-## 4. Q-Score Qualification Rubric (0–100)
+## 3. Research & Single-Command Pipeline (`leadforge.py run`)
 
-Score each lead deterministically using real audit findings (`>= 85` = Priority 1, `70–84` = Priority 2):
+Research candidates via `search_web` or public directories to gather:
+- `company`, `industry`, `country`, `state`, `city`, `address`
+- Verified `rating >= 4.1`, `review_count`, and clickable `review_source_url`
+- Verified `owner` + `role` (Owner, Founder, Partner, Managing Director, Practice Lead)
+- Candidate `website`, `phone`, and public `email` (optional if publicly listed on the site; the deep `/contact` crawler harvests emails, `tel:` phones, and 6 socials automatically)
+
+Write raw candidates to `candidates.json` and execute ONE command to audit live sites (including TLS verification, `/contact` + `/about` subpages, ad-spend pixels, booking tools, and WhatsApp links), score deterministically, filter rejects, append all tabs, and verify:
+
+```bash
+python scripts/leadforge.py run \
+  --target LeadForge_Master.xlsx \
+  --candidates candidates.json \
+  --audit \
+  --profile ad-bleed \
+  --rep "<RepName>" \
+  --export-dir "."
+```
+
+Never guess technical gaps or WhatsApp status manually — let `leadforge.py run --audit` measure everything empirically and populate `Qualified Leads`, `Verification Log`, `Outreach Planning`, `Rejected & Duplicate Leads`, and `Country Dashboard`.
+
+---
+
+## 4. Q-Score Rubric (0–100, Automated by `scorer.py`)
 
 | Signal | Max Pts | Criteria |
 | :--- | :---: | :--- |
-| **Critical Site Failure / No Domain** | 30 | Unreachable site (`HTTP 500/502`, timeout, connection closed), `vp=False`, or Social/Directory-only (`NO INDEPENDENT WEBSITE FOUND`). |
-| **Lead Leakage & Speed Deficit** | 25 | Missing inline `<form>` (`form=False`), slow load (`>= 2.2s`), or missing WhatsApp instant dispatch (`wa=False`). |
-| **Verified Review Velocity** | 20 | `>= 4.7★` with high review count (`50–1,000+`). |
-| **Brand Credibility Gap** | 15 | Publicly using free webmail (`@gmail.com`, `@yahoo`, `@hotmail`, `@icloud`) despite strong offline reputation. |
-| **Decision-Maker Clarity** | 10 | Named Founder/Director/Owner + verified business address verified live. |
+| **Critical Site Failure / No Domain / Ad Bleed** | 30 | Unreachable site (`HTTP 500+`), directory-only (`NO INDEPENDENT WEBSITE FOUND`), invalid SSL / `vp=False`, or non-HTTPS paid ad traffic. |
+| **Lead Leakage & Speed Deficit** | 25 | Missing `<form>`, missing WhatsApp capture, `>= 2.2s` latency, or paid ads hitting `form=False` / `wa=False`. |
+| **Verified Review Velocity** | 20 | `>= 4.7★` with `50+` verified reviews (`>= 4.4★` with `20+` = 16 pts). |
+| **Brand / Paid Acquisition Signal** | 15 | Public free webmail (`@gmail`/`@yahoo`, 15 pts) or verified active ad pixels (`Meta Pixel` / `Google Ads`, 10 pts). |
+| **Decision-Maker Clarity** | 10 | Verified named Owner / Director + verified physical street address. |
+
+Thresholds: **`>= 85` = Priority 1 — High-value**, **`70–84` = Priority 2 — Strong**, **`< 70` = Rejected**.
 
 ---
 
-## 5. Sync, Export & Empirical Verification Gate
+## 5. Cloud Sync & Mandatory Round-Trip Gate
 
-Append ONLY verified JSON records through `sync_pipeline.py` so formulas, phone text formatting (`@`), Priority fills, and auxiliary tabs (`Verification Log`, `Outreach Planning`, `Rejected & Duplicate Leads`) remain intact:
-
-```bash
-python scripts/sync_pipeline.py append \
-  --target Lead_Pipeline_Master.xlsx \
-  --leads verified_leads.json \
-  --rejects rejected_leads.json \
-  --rep "<RepName>" \
-  --export-dir "." \
-  --require-no-whatsapp
-
-python scripts/sync_pipeline.py verify --target Lead_Pipeline_Master.xlsx --min-rows 10
-```
-
-### Mandatory Round-Trip Check (When Connected to Google Drive)
-1. Upload the updated workbook: `gdrive mutate update <FILE_ID> "<workspace>/Lead_Pipeline_Master.xlsx"`
-2. Re-download to a temporary file (`verify_live.xlsx`) and re-run `sync_pipeline.py verify --target verify_live.xlsx`.
-3. Clean up temporary JSON/staging scripts after exit code `0`, leaving only the synced master workbook and standalone `.xlsx` / `.csv` deliverables.
+When updating a Google Drive `.xlsx` workbook or native Google Sheet:
+1. Upload updated local file: `gdrive mutate update <FILE_ID> "<workspace>/LeadForge_Master.xlsx"` (or sync rows via `gsheets`).
+2. Re-download the uploaded cloud workbook to `verify_live.xlsx` and run:
+   ```bash
+   python scripts/leadforge.py verify --target verify_live.xlsx --min-rows 10
+   ```
+3. Delete temporary JSON/verification files once verified (`Exit Code 0`).
 
 ---
 
-## 6. Anti-Rationalization Rules & Red Flags
+## 6. Anti-Rationalization Rules
 
-| Rationalization | Reality & Required Action |
+| Rationalization | Required Reality |
 | :--- | :--- |
-| *"I can fill unverified emails or owners as `N/A` or `Not verified`."* | Disqualified immediately. Only append fully verified contacts; discard or re-research incomplete rows. |
-| *"The URL looks WordPress-based; I don't need to curl/audit it."* | Always run `audit_sites.py` on live URLs; sites often have `wa=True` or `HTTP 403/500`. |
-| *"I'll append directly from memory without inspecting the Google Sheet."* | Always download/inspect live first so team additions and `Lead ID` counters never collide. |
-| *"Google Drive upload succeeded, no need to verify again."* | Re-download and run `verify` on the cloud copy before reporting completion. |
-| *"Let me include outreach email scripts in the chat reply."* | Keep chat output strictly focused on verified metrics, links, and deliverables. |
+| *"I'll invent an email or mark owner `Not verified`."* | Disqualified by `validate_leads`. Re-research or skip the row. |
+| *"I'll judge site speed or WhatsApp from memory."* | Always pass `--audit`; real sites hide links on `/contact` or run Meta/Google Ads pixels. |
+| *"I'll append directly without running `inspect`."* | Always inspect the live Sheet/Drive file first so `Lead ID` counters and rows never collide. |
+| *"Upload succeeded, so I can report done."* | Always re-download and run `leadforge.py verify` after cloud upload. |
